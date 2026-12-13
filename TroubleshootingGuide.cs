@@ -233,6 +233,11 @@ namespace boinc_buda_runner_wsl_installer
 
             if (!string.IsNullOrEmpty(errorDetails))
             {
+                if (TryAddCommonWslCodeAdvice(advice, errorDetails))
+                {
+                    return advice;
+                }
+
                 if (errorDetails.Contains("0x80070057") || errorDetails.Contains("parameter is incorrect"))
                 {
                     advice.Steps.Insert(1, "Error indicates invalid parameter. This may be due to corrupted download or system configuration.");
@@ -251,14 +256,11 @@ namespace boinc_buda_runner_wsl_installer
                     advice.Steps.Insert(1, "Error indicates permission denied. Make sure you're running as Administrator.");
                     advice.Steps.Insert(2, "");
                 }
-                else if (errorDetails.Contains("0x800701bc") || errorDetails.Contains("virtualization"))
+                else if (ContainsIgnoreCase(errorDetails, "virtualization"))
                 {
-                    advice.Steps.Insert(1, "Error indicates virtualization issue. Enable virtualization in BIOS:");
-                    advice.Steps.Insert(2, "1. Restart computer and enter BIOS/UEFI settings");
-                    advice.Steps.Insert(3, "2. Find and enable Intel VT-x or AMD-V");
-                    advice.Steps.Insert(4, "3. Save and exit BIOS");
-                    advice.Steps.Insert(5, "4. Run this installer again");
-                    advice.Steps.Insert(6, "");
+                    InsertVmCreationAdvice(
+                        advice,
+                        "Error indicates a virtualization or Virtual Machine Platform issue.");
                 }
             }
 
@@ -304,13 +306,12 @@ namespace boinc_buda_runner_wsl_installer
 
             if (!string.IsNullOrEmpty(errorDetails))
             {
-                if (errorDetails.Contains("0x80370102"))
+                if (TryAddCommonWslCodeAdvice(advice, errorDetails))
                 {
-                    advice.Steps.Insert(1, "Error 0x80370102: Virtualization is not enabled in BIOS.");
-                    advice.Steps.Insert(2, "Enable VT-x/AMD-V in your computer's BIOS settings.");
-                    advice.Steps.Insert(3, "");
+                    return advice;
                 }
-                else if (errorDetails.Contains("0x80370114"))
+
+                if (errorDetails.Contains("0x80370114"))
                 {
                     advice.Steps.Insert(1, "Error 0x80370114: Enable nested virtualization if running in a VM.");
                     advice.Steps.Insert(2, "");
@@ -318,6 +319,45 @@ namespace boinc_buda_runner_wsl_installer
             }
 
             return advice;
+        }
+
+        private static bool ContainsIgnoreCase(string source, string value)
+        {
+            return source.IndexOf(value, System.StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static bool TryAddCommonWslCodeAdvice(TroubleshootingAdvice advice, string errorDetails)
+        {
+            if (ContainsIgnoreCase(errorDetails, "0x800701bc"))
+            {
+                advice.Steps.Insert(1, "Error 0x800701bc: WSL 2 requires an update to its kernel component.");
+                advice.Steps.Insert(2, "1. Open PowerShell as Administrator");
+                advice.Steps.Insert(3, "2. Run: wsl --update");
+                advice.Steps.Insert(4, "3. Restart your computer if prompted");
+                advice.Steps.Insert(5, "4. Run this installer again");
+                advice.Steps.Insert(6, "");
+                return true;
+            }
+
+            if (ContainsIgnoreCase(errorDetails, "HCS_E_HYPERV_NOT_INSTALLED") ||
+                ContainsIgnoreCase(errorDetails, "0x80370102"))
+            {
+                InsertVmCreationAdvice(
+                    advice,
+                    "WSL could not start its virtual machine.");
+                return true;
+            }
+
+            return false;
+        }
+
+        private static void InsertVmCreationAdvice(TroubleshootingAdvice advice, string summary)
+        {
+            advice.Steps.Insert(1, summary);
+            advice.Steps.Insert(2, "1. Check 'Virtual Machine Platform' in Windows Features. Restart if you just enabled it.");
+            advice.Steps.Insert(3, "2. Check hardware virtualization in BIOS/UEFI or nested virtualization if running in a VM.");
+            advice.Steps.Insert(4, "3. Run this installer again");
+            advice.Steps.Insert(5, "");
         }
 
         private static TroubleshootingAdvice GetBoincRunningAdvice()
