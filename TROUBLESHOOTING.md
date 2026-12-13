@@ -88,7 +88,8 @@ The installer has been enhanced with intelligent error detection and user-friend
 - **Error 0x80070057**: Invalid parameter - may be due to corrupted download
 - **Error 0x80070002**: Missing files - system files may be corrupted
 - **Error 0x80070005**: Permission denied - run as Administrator
-- **Error 0x800701bc**: Virtualization not enabled - enable in BIOS
+- **Error 0x800701bc**: WSL 2 kernel component update needed - run `wsl --update`
+- **Error 0x80370102 / HCS_E_HYPERV_NOT_INSTALLED**: VM creation failed - verify Virtual Machine Platform is enabled and virtualization is available
 
 **Solutions**:
 
@@ -150,6 +151,8 @@ The installer has been enhanced with intelligent error detection and user-friend
 **Common Causes**:
 - **Error 0x80070070**: Insufficient disk space (need at least 10 GB free)
 - **Error 0x80070032**: Distribution already in use
+- **Error 0x800701bc**: WSL 2 kernel component update needed - run `wsl --update`
+- **Error 0x80370102 / HCS_E_HYPERV_NOT_INSTALLED**: VM creation failed - verify Virtual Machine Platform is enabled and virtualization is available
 - **Timeout**: Slow internet connection or system performance
 
 **Solutions**:
