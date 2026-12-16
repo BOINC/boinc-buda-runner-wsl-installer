@@ -27,6 +27,7 @@ namespace boinc_buda_runner_wsl_installer
     internal class WindowsFeaturesCheck
     {
         private const string COMPONENT = "WindowsFeaturesCheck";
+        private const int ERROR_SUCCESS_REBOOT_REQUIRED = 3010;
 
         public enum WindowsFeatureStatus
         {
@@ -211,6 +212,16 @@ namespace boinc_buda_runner_wsl_installer
         }
 
         /// <summary>
+        /// Formats DISM error details, falling back to the exit code when stderr is blank
+        /// </summary>
+        private static string FormatDismErrorDetails(int exitCode, string error)
+        {
+            return string.IsNullOrWhiteSpace(error)
+                ? $"DISM exit code {exitCode} (0x{unchecked((uint)exitCode):X8}) with no stderr output"
+                : error;
+        }
+
+        /// <summary>
         /// Checks Windows feature using DISM command line
         /// </summary>
         private static async Task<WindowsFeatureResult> CheckFeatureWithDismCommandAsync(string featureName)
@@ -276,8 +287,9 @@ namespace boinc_buda_runner_wsl_installer
                         else
                         {
                             result.Status = WindowsFeatureStatus.Error;
-                            result.Message = $"DISM error: {error}";
-                            DebugLogger.LogError($"DISM error for {featureName}: {error}", COMPONENT);
+                            var errorDetails = FormatDismErrorDetails(process.ExitCode, error);
+                            result.Message = $"DISM error: {errorDetails}";
+                            DebugLogger.LogError($"DISM error for {featureName}: {errorDetails}", COMPONENT);
                         }
                     }
                 }
@@ -384,6 +396,14 @@ namespace boinc_buda_runner_wsl_installer
                         DebugLogger.LogInfo($"Feature {featureName} enabled successfully", COMPONENT);
                         DebugLogger.LogConfiguration($"Restart Required for {featureName}", result.RestartRequired, COMPONENT);
                     }
+                    else if (process.ExitCode == ERROR_SUCCESS_REBOOT_REQUIRED)
+                    {
+                        result.Status = WindowsFeatureStatus.Enabled;
+                        result.Message = $"Feature '{featureName}' enabled successfully (restart required)";
+                        result.RestartRequired = true;
+                        DebugLogger.LogInfo($"Feature {featureName} enabled successfully (restart required, exit code {ERROR_SUCCESS_REBOOT_REQUIRED})", COMPONENT);
+                        DebugLogger.LogConfiguration($"Restart Required for {featureName}", result.RestartRequired, COMPONENT);
+                    }
                     else if (process.ExitCode == unchecked((int)0x800f0874)) // Feature already enabled
                     {
                         result.Status = WindowsFeatureStatus.Enabled;
@@ -394,7 +414,8 @@ namespace boinc_buda_runner_wsl_installer
                     else
                     {
                         result.Status = WindowsFeatureStatus.Error;
-                        result.Message = $"Failed to enable feature '{featureName}': {error}";
+                        var errorDetails = FormatDismErrorDetails(process.ExitCode, error);
+                        result.Message = $"Failed to enable feature '{featureName}': {errorDetails}";
                         DebugLogger.LogError($"Failed to enable feature {featureName}. Exit code: {process.ExitCode}, Error: {error}", COMPONENT);
                     }
                 }
