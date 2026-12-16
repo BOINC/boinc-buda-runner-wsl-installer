@@ -212,6 +212,16 @@ namespace boinc_buda_runner_wsl_installer
         }
 
         /// <summary>
+        /// Formats DISM error details, falling back to the exit code when stderr is blank
+        /// </summary>
+        private static string FormatDismErrorDetails(int exitCode, string error)
+        {
+            return string.IsNullOrWhiteSpace(error)
+                ? $"DISM exit code {exitCode} (0x{unchecked((uint)exitCode):X8}) with no stderr output"
+                : error;
+        }
+
+        /// <summary>
         /// Checks Windows feature using DISM command line
         /// </summary>
         private static async Task<WindowsFeatureResult> CheckFeatureWithDismCommandAsync(string featureName)
@@ -277,8 +287,9 @@ namespace boinc_buda_runner_wsl_installer
                         else
                         {
                             result.Status = WindowsFeatureStatus.Error;
-                            result.Message = $"DISM error: {error}";
-                            DebugLogger.LogError($"DISM error for {featureName}: {error}", COMPONENT);
+                            var errorDetails = FormatDismErrorDetails(process.ExitCode, error);
+                            result.Message = $"DISM error: {errorDetails}";
+                            DebugLogger.LogError($"DISM error for {featureName}: {errorDetails}", COMPONENT);
                         }
                     }
                 }
@@ -403,9 +414,7 @@ namespace boinc_buda_runner_wsl_installer
                     else
                     {
                         result.Status = WindowsFeatureStatus.Error;
-                        var errorDetails = string.IsNullOrWhiteSpace(error)
-                            ? $"DISM exit code {process.ExitCode} (0x{unchecked((uint)process.ExitCode):X8}) with no stderr output"
-                            : error;
+                        var errorDetails = FormatDismErrorDetails(process.ExitCode, error);
                         result.Message = $"Failed to enable feature '{featureName}': {errorDetails}";
                         DebugLogger.LogError($"Failed to enable feature {featureName}. Exit code: {process.ExitCode}, Error: {error}", COMPONENT);
                     }
