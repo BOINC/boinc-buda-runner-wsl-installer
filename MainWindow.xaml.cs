@@ -204,8 +204,9 @@ namespace boinc_buda_runner_wsl_installer
                     var enableResult = await WindowsFeaturesCheck.EnableRequiredFeaturesAsync();
                     DebugLogger.LogInfo($"Windows features enable completed. Success: {enableResult.AllFeaturesEnabled}", "MainWindow");
 
-                    // Check if restart is required
-                    if (WindowsFeaturesCheck.IsRestartRequired(enableResult.FeatureResults))
+                    // A pending restart must not hide a failure to enable the other feature.
+                    if (enableResult.AllFeaturesEnabled &&
+                        WindowsFeaturesCheck.IsRestartRequired(enableResult.FeatureResults))
                     {
                         LastWindowsFeaturesRestartRequired = true;
                         DebugLogger.LogWarning("Restart required after enabling Windows features", "MainWindow");
